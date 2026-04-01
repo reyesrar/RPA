@@ -6,7 +6,7 @@ Módulo para leer y preparar los datos del archivo Excel.
 import pandas as pd
 
 
-DATA_PATH = "data/Ventas_-_Fundamentos.xlsx"
+DATA_PATH = "data/Ventas - Fundamentos.xlsx"
 
 
 def cargar_datos():
