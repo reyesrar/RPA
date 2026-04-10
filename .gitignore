@@ -11,10 +11,6 @@ __pycache__/
 # Variables de entorno
 .env
 
-# Datos fuente
-data/*.xlsx
-data/*.csv
-
 # Reportes generados
 reports/*.png
 reports/*.pdf
