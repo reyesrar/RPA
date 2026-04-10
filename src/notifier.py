@@ -2,6 +2,7 @@
 notifier.py
 Módulo responsable de enviar el reporte de ventas por WhatsApp mediante Twilio.
 Sube los reportes a ImgBB para obtener URLs públicas antes de enviarlos.
+Ajustado al límite de 5 mensajes diarios del Sandbox de Twilio.
 """
 
 import os
@@ -24,13 +25,12 @@ def _subir_imagen(ruta: str) -> str:
         data={"key": api_key, "image": imagen_b64},
     )
     response.raise_for_status()
-    return response.json()["data"]["url"]
+    return response.json()["data"]["image"]["url"]
 
 
 def enviar_reporte(resultados: dict, rutas: list):
     """
     Sube todos los reportes a ImgBB y los envía por WhatsApp mediante Twilio.
-    Primero envía un mensaje con las métricas y luego uno por cada gráfico.
     """
     account_sid = os.environ["TWILIO_ACCOUNT_SID"]
     auth_token  = os.environ["TWILIO_AUTH_TOKEN"]
@@ -39,7 +39,19 @@ def enviar_reporte(resultados: dict, rutas: list):
 
     client = Client(account_sid, auth_token)
 
-    # 1. Mensaje de texto con las métricas clave
+    # Etiquetas de cada gráfico
+    nombres = {
+        "ventas_por_sede.png":   "📍 Ventas sin IGV por Sede",
+        "top_modelos.png":       "🚗 Top 5 Modelos Más Vendidos",
+        "ventas_por_canal.png":  "📣 Canales con Más Ventas",
+        "segmento_clientes.png": "👥 Segmento de Clientes",
+    }
+
+    # Separar dashboard del resto de gráficos
+    dashboard = next(r for r in rutas if r.endswith("dashboard.png"))
+    graficos  = [r for r in rutas if not r.endswith("dashboard.png")]
+
+    # Construir mensaje de métricas
     top_modelos = "\n".join(
         f"  {i+1}. {modelo} ({cantidad} ventas)"
         for i, (modelo, cantidad) in enumerate(resultados["top_modelos"].items())
@@ -54,18 +66,18 @@ def enviar_reporte(resultados: dict, rutas: list):
         f"🏆 *Top 5 modelos más vendidos:*\n{top_modelos}"
     )
 
-    client.messages.create(from_=from_number, to=to_number, body=mensaje)
+    # Mensaje 1: métricas + dashboard adjunto (cuenta como 1 solo mensaje)
+    print("      › Subiendo dashboard.png...")
+    url_dashboard = _subir_imagen(dashboard)
+    client.messages.create(
+        from_=from_number,
+        to=to_number,
+        body=mensaje,
+        media_url=[url_dashboard],
+    )
 
-    # 2. Un mensaje por cada gráfico
-    nombres = {
-        "ventas_por_sede.png":    "📍 Ventas sin IGV por Sede",
-        "top_modelos.png":        "🚗 Top 5 Modelos Más Vendidos",
-        "ventas_por_canal.png":   "📣 Canales con Más Ventas",
-        "segmento_clientes.png":  "👥 Segmento de Clientes",
-        "dashboard.png":          "📊 Dashboard Resumen",
-    }
-
-    for ruta in rutas:
+    # Mensajes 2-5: un mensaje por cada gráfico restante
+    for ruta in graficos:
         nombre_archivo = os.path.basename(ruta)
         titulo = nombres.get(nombre_archivo, nombre_archivo)
 
