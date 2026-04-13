@@ -11,10 +11,6 @@ __pycache__/
 # Variables de entorno
 .env
 
-# Reportes generados
-reports/*.png
-reports/*.pdf
-
 # Sistema operativo
 *~
 .directory
